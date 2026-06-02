@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import "./globals.css";
 import { Providers } from "@/app/components/Providers";
 import { fontVariables, primaryFont } from "./fonts";
@@ -20,7 +21,13 @@ export const viewport: Viewport = {
   themeColor: "#FAFAF9",
 };
 
-export default function RootLayout({
+const legacyDomains = new Set(["www.nuvanuvanuva.com", "nuvanuvanuva.com"]);
+
+function normalizeHost(host: string | null) {
+  return host?.split(":")[0]?.trim().toLowerCase() ?? "";
+}
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
@@ -28,6 +35,13 @@ export default function RootLayout({
   // 從環境變數取得 Supabase URL（用於 preconnect）
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseHost = supabaseUrl ? new URL(supabaseUrl).host : null;
+  const requestHeaders = await headers();
+  const isLegacyDomain = legacyDomains.has(normalizeHost(requestHeaders.get("host")));
+  const content = (
+    <main id="main-content" tabIndex={-1} className="outline-none">
+      {children}
+    </main>
+  );
 
   return (
     <html lang="zh-TW" className={fontVariables}>
@@ -53,11 +67,7 @@ export default function RootLayout({
         </a>
 
         <Providers>
-          <SitePasswordGate>
-            <main id="main-content" tabIndex={-1} className="outline-none">
-              {children}
-            </main>
-          </SitePasswordGate>
+          {isLegacyDomain ? content : <SitePasswordGate>{content}</SitePasswordGate>}
         </Providers>
       </body>
     </html>
