@@ -4,6 +4,56 @@ const withBundleAnalyzer = require('@next/bundle-analyzer')({
   enabled: process.env.ANALYZE === 'true',
 });
 
+type HostCondition = {
+  type: 'host';
+  value: string;
+};
+
+type HeaderCondition = {
+  type: 'header';
+  key: string;
+  value: string;
+};
+
+type Rewrite = {
+  source: string;
+  destination: string;
+  has?: Array<HostCondition | HeaderCondition>;
+};
+
+type Redirect = Awaited<ReturnType<NonNullable<NextConfig['redirects']>>>[number];
+
+const legacyDomainHosts: HostCondition[] = [
+  { type: 'host', value: 'www.nuvanuvanuva.com' },
+  { type: 'host', value: 'nuvanuvanuva.com' },
+];
+
+const legacyDomainRewrites: Rewrite[] = [
+  {
+    source: '/:path*',
+    has: [
+      { type: 'host', value: 'www.nuvanuvanuva.com' },
+      { type: 'header', key: 'accept', value: '.*text/html.*' },
+    ],
+    destination: '/moved',
+  },
+  {
+    source: '/:path*',
+    has: [
+      { type: 'host', value: 'nuvanuvanuva.com' },
+      { type: 'header', key: 'accept', value: '.*text/html.*' },
+    ],
+    destination: '/moved',
+  },
+];
+
+function skipLegacyDomains(redirects: Redirect[]): Redirect[] {
+  return redirects.map((redirect) => ({
+    ...redirect,
+    missing: [...(redirect.missing ?? []), ...legacyDomainHosts],
+  }));
+}
+
 const nextConfig: NextConfig = {
   // 效能優化
   experimental: {
@@ -61,7 +111,7 @@ const nextConfig: NextConfig = {
 
   // 舊路由重導
   async redirects() {
-    return [
+    return skipLegacyDomains([
       {
         source: '/ambassador',
         destination: '/ambassadors',
@@ -97,7 +147,13 @@ const nextConfig: NextConfig = {
         destination: '/ambassadors',
         permanent: true,
       },
-    ];
+    ]);
+  },
+
+  async rewrites() {
+    return {
+      beforeFiles: legacyDomainRewrites,
+    };
   },
 
   // 壓縮
